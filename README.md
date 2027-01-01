@@ -1,174 +1,178 @@
 # Coding Agent Lab
 
-A small TypeScript coding agent you can run in your terminal and understand by reading the source. Ask about a file, see which lines the agent reads, and review the exact change before it writes anything.
+A terminal coding assistant for Windows, macOS and Linux. Ask about a project, review changes line by line, and decide which commands can run. Connect to Groq, OpenAI, OpenRouter or a local Ollama model.
 
-**Start with the offline demo.** It uses scripted replies and an in-memory file, so you can explore the real agent loop without an API key, a GPU, or a model download.
-
-[Quick start](#quick-start) · [Use a live model](#use-a-live-model) · [Controls](#controls) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Permissions](#build-and-plan-permissions) · [GitHub issues](#issues-mode) · [Contributing](https://github.com/arnvG17/coding-agent-lab/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/arnvG17/coding-agent-lab/blob/main/LICENSE)
 
 ## Quick start
 
-Install [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/) **22.19 or newer** with npm. Run these commands in a terminal.
+Install [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/) **22.19.0 or newer** with npm. Clone this repository and start the CLI from the checkout.
 
 ```sh
 git clone https://github.com/arnvG17/coding-agent-lab.git
 cd coding-agent-lab
-npm ci
-npm start -- --provider replay
+npm ci --ignore-scripts
+npm start
 ```
 
-### Fix a 1.5-second audio clip
-
-Press **Enter** at the welcome screen. The demo reads a sample exporter that turns 1.5 seconds into just 1,000 milliseconds. It drops the fraction before it converts seconds to milliseconds.
-
-![The offline terminal shows the line it read, a red and green one-line change, and the choice to accept or reject it.](docs/replay.png)
-
-1. Press **1** to approve the edit once. The agent reads the sample back.
-2. Press **Ctrl+O** to compare the two reads. The new line multiplies by 1,000 first, so `1.5 × 1000` gives **1,500 ms**.
-3. Press **Esc** to close the details. Press **Shift+Tab**, then **Enter**. In **plan mode**, the agent explains the same bug without offering to edit.
-
-Every replay starts fresh. Try declining with **2** or cancelling with **Esc**. Your files stay untouched. To ask your own questions, choose a live model below.
-
-## Use a live model
-
-Pick **one** provider. For file work, choose a model that supports tool calling, which lets it request a file read or propose an edit. Set the variables in the same terminal where you start the app.
-
-| Provider | Model variable | API key variable | Start command |
-| --- | --- | --- | --- |
-| Ollama | `OLLAMA_MODEL` | None for local use | `npm start -- --provider ollama` |
-| OpenAI | `OPENAI_MODEL` | `OPENAI_API_KEY` | `npm start -- --provider openai` |
-| OpenRouter | `OPENROUTER_MODEL` | `OPENROUTER_API_KEY` | `npm start -- --provider openrouter` |
-| Groq | `GROQ_MODEL` | `GROQ_API_KEY` | `npm start -- --provider groq` |
-
-<details>
-<summary><strong>Local example with Ollama</strong></summary>
-
-Start Ollama on `localhost:11434`. Run `ollama list` and replace `your-model-tag` with the exact name of an installed model.
-
-**PowerShell**
-
-```powershell
-$env:OLLAMA_MODEL = "your-model-tag"
-npm start -- --provider ollama
-```
-
-**Bash or Zsh**
+To try the scripted demo from the checkout, run
 
 ```sh
-export OLLAMA_MODEL="your-model-tag"
-npm start -- --provider ollama
+npm start -- --provider replay --print "demo"
 ```
 
-</details>
+Once dependencies are installed, the demo runs offline without credentials. For an interactive tour, run `npm start -- --provider replay` and press Enter. Edits in that tour stay in memory.
 
-<details>
-<summary><strong>Cloud example with Groq</strong></summary>
+To use `coding-agent` from another project folder, run `npm link` in this checkout after building with `npm run build`. Then open the project folder in your terminal and run `coding-agent` there. The CLI uses your current directory as its workspace.
 
-Use a model ID available to your account. The prompts below keep the key out of your shell history. For OpenAI or OpenRouter, change both variable names and the provider flag using the table above.
+**Start safely.** Use a normal user account in a dedicated project folder. Choose Plan mode with Shift+Tab for read-only tasks. Cloud providers receive prompts and approved tool results. An approved command can execute arbitrary code as your user. Read the [security policy](https://github.com/arnvG17/coding-agent-lab/blob/main/SECURITY.md) before working with untrusted projects.
 
-**PowerShell**
+### Choose a provider
 
-```powershell
-$env:GROQ_MODEL = Read-Host "Groq model ID"
-$env:GROQ_API_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "Groq API key" -AsSecureString)).Password
-npm start -- --provider groq
-Remove-Item Env:GROQ_API_KEY
-```
+Use the arrow keys and Enter. Press Esc to go back. The agent waits for your choice before contacting a provider.
 
-**Bash**
+| Provider | What you need |
+| --- | --- |
+| Groq | A [Groq API key](https://console.groq.com/keys) |
+| OpenAI | An [OpenAI API key](https://platform.openai.com/api-keys) |
+| OpenRouter | An [OpenRouter API key](https://openrouter.ai/settings/keys) |
+| Ollama | A local Ollama installation and a model. The setup screen helps you find both. |
 
-```bash
-read -rp "Groq model ID: " GROQ_MODEL
-read -rsp "Groq API key: " GROQ_API_KEY
-echo
-export GROQ_MODEL GROQ_API_KEY
-npm start -- --provider groq
-unset GROQ_API_KEY
-```
+**Cloud** — Paste your key into the hidden field and press Enter. Type to filter the model list, then press Enter to select a model. Choose a chat model that supports tool calls. Some provider catalogs also include models that cannot run tools. Use Ctrl+K to change the key or choose manual entry if your account cannot list models.
 
-Cloud calls may incur charges. The selected provider can receive your prompt, file paths, excerpts returned by tools, and recent conversation. Keep credentials and sensitive content out of prompts and attachments.
+Keys entered here stay in memory until you close the program. Never paste a key into the chat prompt or commit it to Git. Your provider may charge for model requests.
 
-</details>
+**Ollama** — Selecting Ollama checks the local server at `127.0.0.1:11434`.
 
-### Ask about real code
+- If it is running, choose an installed local model.
+- If the executable is available but the server is stopped, choose whether to start it for this session.
+- If Ollama is missing, you can open the [official download page](https://ollama.com/download), complete installation, then select **Check again**.
+- If there are no local models or you want another, pick a suggestion or type a [model tag](https://ollama.com/library). Review the name and explicitly select **Download**. Downloads can use several GB. Esc cancels the request. When the list refreshes, select the installed model.
 
-In the running terminal, press **Shift+Tab** to enter plan mode. Paste this prompt and press **Enter**.
+The agent never switches providers automatically. A server started by the agent is stopped on normal exit. A server you started independently stays running.
 
-```text
-Read @src/core/agent-loop.ts and explain what happens if I reject an edit
-```
+### Work in your own repository
 
-The `@` grants access to that file for this request. Check the `read_file` result with **Ctrl+O**. To request an edit, switch back to **ask mode** and attach the file again. Live edits default to **No**. Review the diff before pressing **1**.
+The current directory is the workspace. After choosing a model, try a task in your own words.
 
-To get a single read-only answer after building, run this from your shell with the configured provider.
-
-```sh
-node dist/cli.js --provider ollama --print "Explain @src/cli.ts"
-```
+- “Explore this repository and explain where requests enter the application.”
+- “Read @src/config.ts and suggest how to simplify it.”
+- “Add validation to our existing form and run the relevant tests.”
+- “Start a small Go project in a new directory. Show me how to run it.”
 
 ## Controls
 
-| Action | Key or command |
+| Control | Action |
 | --- | --- |
-| Submit a prompt | **Enter** |
-| Approve once or decline | **1** or **2** during review |
-| Switch between read-only and reviewed edits | **Shift+Tab** or `/mode` |
-| Inspect tool results | **Ctrl+O** or `/tools` |
-| Cancel a task and keep the draft | **Esc** while working |
-| Choose a provider | `/model` |
-| See token usage and retained history | `/context` |
-| Clear the model's conversation and usage counters | `/new` |
-| Show shortcuts or exit | `/help` or `/quit` |
+| `/model` | Choose a new provider or model. Connecting starts a fresh conversation. Esc backs out. |
+| `/mode` or Shift+Tab | Cycle Build → Plan → Issues → Build. |
+| `/issues` | Open Issues directly. |
+| `/context` | See recent context and reported token usage. |
+| `/tools` or Ctrl+O | Inspect tool results. |
+| `/new` | Clear model context and token counts. Terminal scrollback stays visible. |
+| `/help` | Show available commands. |
+| Esc | Cancel the current request or close a menu. Completed writes remain on disk. |
+| `/quit` or Ctrl+C while idle | Exit the session. |
+
+## Issues mode
+
+Press **I** at the provider picker or run `npm start -- issues` from the checkout. Choose **Run a benchmark → Offline demo → Enter** to watch a scoreboard count the winning goal twice. The first correction works until two matches reuse the same event ID. The agent repairs the same simulated PR and checks both matches. This runs real local assertions against a scripted solution and uses no API key.
+
+You can also paste a public GitHub issue URL or choose **Find a TypeScript issue**. Discovery reads [Good First Issue](https://goodfirstissue.dev/language/typescript) and checks current GitHub issues, claims and contribution guidance. A supplied URL stays on that issue. In discovery the solver can try up to three candidates before publication.
+
+The review screen opens with paid inference and publishing off. **P** toggles paid work for one run. **G** toggles live publication for a paid GitHub run. **Enter** starts with the displayed options. **Ctrl+O** shows more detail. **Esc** cancels. A full run targets one PR with passing CI. Missing checks, approval gates and stale revisions cannot produce a passing result.
+
+### Command line
+
+These examples use offline replay or public reads. Replace the example URL with a public issue.
+
+```sh
+npm start -- issue benchmark
+npm start -- issue benchmark --case midnight
+npm start -- issue benchmark --case assert-message
+npm start -- issue solve https://github.com/OWNER/REPO/issues/123
+npm start -- issue discover
+npm start -- issue stats
+```
+
+- **Built-in cases.** `scoreboard` is the demo. `midnight`, `mentions`, `queue`, `overtime` and `tickets` exercise bug fixes, features, refactoring, tests and documentation. Without payment they replay known changes. Add `--paid` to a fixed case to give the model only starting files and the requirement. The independent checks run separately.
+- **Historical case.** `assert-message` loads [ts-extras #75](https://github.com/sindresorhus/ts-extras/issues/75) at [the pre-fix revision](https://github.com/sindresorhus/ts-extras/tree/f47b09f2d3345499b75e6a15c498ac401ca61109). It uses a subset of the package, its license and runtime assertions. Imports are adjusted to run TypeScript directly. The default inspects the frozen case.
+- **Paid solving.** `--paid` uses `OPENAI_API_KEY` or the current OpenAI session key. The solver uses a pinned GPT-5.4 mini snapshot regardless of the ordinary chat profile. A paid local run returns a patch. `--publish` additionally enables GitHub writes for one PR and follow-up commits. Set `GITHUB_TOKEN` for publication, with access to create a fork, write its contents, submit a PR and read checks. The solver works on its own branch and leaves merging to maintainers.
+- **Controlled publication.** For a fixed case, `--paid --publish` requires `GITHUB_BENCHMARK_ISSUE` to point to an open issue in a public test repository owned by the authenticated user. Prepare the matching starting files from [the fixtures](https://github.com/arnvG17/coding-agent-lab/blob/main/src/issues/fixtures.ts) and a CI workflow there first. The solver compares the files before submission. The scoreboard is always offline.
+- **Results.** Each run saves `report.json` and any `change.patch` in `~/.coding-agent-lab/runs/<id>/`. Use `issue stats` to compare fixed and live outcomes. Scripted replays are separate from model scores. The process runs in the foreground.
+
+### Issue spending and isolation
+
+The issue solver limits paid calls to **$0.25 per run and $3 total** on this installation. It counts the complete request and reserves the uncached input and maximum output against a shared SQLite ledger before generation. Every candidate and repair uses the same run allowance. Limits also include 160,000 cumulative input tokens, 24,000 output tokens, 2,048 output per response, 45 minutes, 100 model calls and 300 tool calls. There are no automatic inference retries.
+
+Uncertain charges keep their full reservation and lock further paid work. Inspect the provider usage and local ledger before resolving an interrupted request. The rate schedule in [ledger.ts](https://github.com/arnvG17/coding-agent-lab/blob/main/src/budget/ledger.ts) expires and must be reviewed against [OpenAI pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini). These limits use local estimates. Ordinary Build and Plan requests, other programs and other installations bill separately.
+
+Paid work needs Git and a working Linux Docker engine. Project checks use a fresh unprivileged container with networking off, resource limits and no host checkout or keys. A separate networked installation receives package metadata and a lockfile with lifecycle scripts disabled. The first version targets single-package npm, pnpm and Yarn Classic projects with standard root checks. Unsupported setups are reported. Repository excerpts and diagnostic output used in paid calls go to OpenAI.
+
+## Build and Plan permissions
+
+**Build mode** lets the model request directory listings and file access. Approving a file read allows further reads of that file for the current task. Each edit, new file, new directory and command needs its own approval. Review the proposed contents or diff before accepting. New files are created exclusively. Edits require a matching recent read and a check for concurrent changes.
+
+**Plan mode** only reads files you explicitly attach. Use `@path/to/file` or `@"folder with spaces/file.ts"`. Attachments work in both modes and expire after the task. You can attach up to eight files at a time.
+
+**What leaves your machine** — A cloud model receives your prompt, recent conversation, and tool results including file contents you allow and command output. Review what you share. File tools reject hidden paths, common credential filenames, links and files over 256 KiB.
+
+**Commands** — Review the working directory, command and timeout. Approved commands run with your user permissions and can access files and the network. The file tool restrictions do not sandbox an approved script. Only run code you trust.
+
+| Toolchain | Supported commands |
+| --- | --- |
+| Node.js | `npm install`, `npm test`, `npm run NAME`, `node --test` |
+| Python | `python -m pytest`, `python -m unittest` and their `python3` equivalents |
+| Git | `git status --short`, `git diff --stat` |
+| Go | `go test ./...`, `go build ./...` |
+| Rust | `cargo test`, `cargo check`, `cargo build` |
+
+The command runner uses no shell interpolation and limits execution to 180 seconds. npm uses `--ignore-scripts` to skip lifecycle hooks. Explicitly requested scripts still run. Projects that need install hooks may require a manual setup step.
+
+## Optional configuration
+
+Use the provider picker for interactive setup. For repeat use you can set environment variables outside the repository.
+
+| Provider | Key variable | Model variable |
+| --- | --- | --- |
+| Groq | `GROQ_API_KEY` | `GROQ_MODEL` (defaults to `openai/gpt-oss-120b`) |
+| OpenAI | `OPENAI_API_KEY` | `OPENAI_MODEL` |
+| OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` |
+| Ollama | None | `OLLAMA_MODEL` |
+
+Set `AGENT_PROVIDER` or pass `--provider groq`, `--provider openai`, `--provider openrouter` or `--provider ollama`. A fully configured cloud provider opens the chat directly. Interactive Ollama startup still checks installed models.
+
+Windows users with an existing PowerShell DPAPI-encrypted key at `~/.coding-agent-lab/groq.dpapi` can opt in to reading it with `AGENT_USE_SAVED_GROQ_KEY=1`. This uses Windows PowerShell only when `GROQ_API_KEY` is unset. Interactive setup does not save keys to disk.
+
+For a single read-only response, configure the provider in your environment first. This command never prompts for a key or installs anything.
+
+```sh
+npm start -- --provider groq --print "Explain @README.md"
+```
 
 ## How it works
 
-One prompt can take several model calls. The model asks for an action, the program checks it, and the result becomes part of the next request. A reply with an answer and no tool calls finishes the task.
+1. [Provider setup](https://github.com/arnvG17/coding-agent-lab/blob/main/src/tui/setup.tsx) connects to the selected service and chooses a model.
+2. [The session](https://github.com/arnvG17/coding-agent-lab/blob/main/src/tui/use-session.ts) passes your request to [the agent loop](https://github.com/arnvG17/coding-agent-lab/blob/main/src/core/agent-loop.ts).
+3. [The provider adapter](https://github.com/arnvG17/coding-agent-lab/blob/main/src/providers/sdk.ts) streams replies and tool requests. [Workspace tools](https://github.com/arnvG17/coding-agent-lab/blob/main/src/tools/project.ts) validate actions and ask for permission before running them.
+4. The loop returns results to the model until it answers, you cancel, or a limit is reached.
 
-```mermaid
-flowchart TD
-    A[Submit a prompt] --> B[Ask the model]
-    B --> C{Complete reply?}
-    C -->|No| D[Stop without running partial calls]
-    C -->|Yes| E{Tool calls?}
-    E -->|None| F[Show the answer]
-    E -->|One or more| G{Within limits?}
-    G -->|No| J[Skip the batch and stop]
-    G -->|Yes| H[Validate each call and ask before edits]
-    H --> I[Record a result or refusal for each call]
-    I --> B
-```
+Each task allows 12 model requests and 24 tool calls. The agent includes up to 16,000 characters of tool output per request and retains up to four completed exchanges within 6,000 characters. Start a new task to continue after a limit.
 
-**Where to start reading the source**
+## Troubleshooting and removal
 
-| Question | Open this file |
-| --- | --- |
-| What makes the agent ask again or stop? | [The loop](src/core/agent-loop.ts) |
-| How can I trace a complete run without a model? | [Scripted replies and the sample file](src/providers/replay.ts) |
-| How does the same loop work with different models? | [Task setup](src/task.ts) and [the AI SDK adapter](src/providers/sdk.ts) |
-| What prevents an unapproved or stale edit? | [File tools](src/tools/files.ts) and [path checks](src/tools/workspace.ts) |
-| How do typing, cancellation, and streaming work? | [The React and Ink interface](src/tui/app.tsx) and [session state](src/tui/use-session.ts) |
+- **Command missing** — Run `npm start` from the checkout. If you used `npm link`, make sure npm's global commands directory is on your PATH. If PowerShell blocks script shims, run `npm.cmd start` or `coding-agent.cmd`.
+- **Interactive mode needs a terminal** — Use a terminal with keyboard input, or provide a configured provider and `--print` in scripts.
+- **Update or remove** — Run `git pull --ff-only` and `npm ci --ignore-scripts` in the checkout to update. If you linked the CLI, rebuild it with `npm run build` or remove the link with `npm uninstall --global coding-agent-lab`.
 
-### What the agent can access
-
-- Attach up to eight existing UTF-8 files per request, each at most 256 KiB. Use relative paths such as `@src/cli.ts` or `@"docs/my notes.md"`. The tools reject hidden paths, linked files, and several common credential filenames.
-- The agent reads up to 80 lines at a time. Edits must match the latest read. The tool checks the file again before replacing it. Cancelling cannot undo a completed write.
-- The only tools are `read_file` and `replace_lines`. The agent cannot run shell commands or tests. The demo verifies the edited text by reading it back.
-- A task allows up to 12 model requests and 24 tool calls. Each request includes up to 16,000 characters of tool output. The session retains up to four completed exchanges within 6,000 characters. These limits do not set a spending cap.
-
-## Run the tests
+## Development
 
 ```sh
+git clone https://github.com/arnvG17/coding-agent-lab.git
+cd coding-agent-lab
+npm ci --ignore-scripts
 npm test
+npm start -- --provider replay
 ```
 
-This builds the project and runs [the test suite](test). It exercises the loop, terminal input, and real edits in temporary folders. The provider tests use simulated responses. They do not verify your API key or model access.
-
-## Troubleshooting
-
-| Symptom | What to try |
-| --- | --- |
-| Every question gets the audio example | You’re in replay. Use `/model` to select a configured provider. |
-| A provider lists missing variables | Set them in your shell and restart. The CLI does not load `.env` automatically. |
-| The file cannot be opened | Start in the project root. Use `@src/cli.ts` without a trailing period, or quote the path as `@"src/cli.ts"`. |
-| A write reports an unknown outcome | Check the file and `git diff` before retrying. The agent stops to avoid repeating a write. |
-| Windows skips the junction test | The test needs a directory link. Set `AGENT_TEST_JUNCTION` to an existing junction if the test cannot create one. |
+Tests use simulated provider responses, temporary workspaces and terminal input. They require no API keys, model downloads or running Ollama server. See [CONTRIBUTING.md](https://github.com/arnvG17/coding-agent-lab/blob/main/CONTRIBUTING.md) for package verification and release instructions.

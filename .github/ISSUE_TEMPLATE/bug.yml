@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a reproducible problem with the CLI or package
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, follow [SECURITY.md](https://github.com/arnvG17/coding-agent-lab/blob/main/SECURITY.md).
+        Remove API keys, private file paths, prompts and repository contents before posting.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your OS, terminal, installation method and the output of `coding-agent --version`, `node --version` and `npm --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Use sample data. Mention the provider and mode if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+      description: Include a short sanitized error message if available.
+    validations:
+      required: true

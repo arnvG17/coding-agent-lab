@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Static, Text, useApp, useInput, usePaste, useWindowSize } from "ink";
 import type { Profile } from "../providers/profiles.js";
 import { plain, usageLabel } from "../terminal.js";
 import { useSession, type Turn } from "./use-session.js";
-import { commands, lilac, orange, Picker, ResultLine, ReviewPanel, Welcome } from "./views.js";
+import { commands, lilac, orange, ResultLine, ReviewPanel, Welcome } from "./views.js";
+import { ProviderSetup } from "./setup.js";
+import { Issues } from "./issues.js";
 
 const example = "Fix the 1.5 s clip export bug";
 
@@ -19,15 +21,22 @@ function Transcript({ turn, expanded = false, streaming = false }: {
   );
 }
 
-export function App({ profiles, initial }: { profiles: Profile[]; initial: Profile }) {
+export function App({ profiles: choices, initial, issues }: { profiles: Profile[]; initial?: Profile; issues?: boolean }) {
   const { exit } = useApp();
   const { columns } = useWindowSize();
-  const session = useSession(initial);
-  const { profile, active, decision, turns, readOnly } = session;
+  const [profiles, setProfiles] = useState(choices);
+  const stopServer = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stopServer.current?.(), []);
+  const [ready, setReady] = useState(!!initial && !initial.missing.length && initial.provider !== "ollama");
+  const session = useSession(initial ?? choices[0]!, issues);
+  const { profile, active, decision, turns, mode } = session;
   const demo = profile.provider === "replay";
+  const [conversationStart, setConversationStart] = useState(0);
+  const latest = turns.length > conversationStart ? turns.at(-1) : undefined;
   const [draft, setDraft] = useState("");
   const [cursor, setCursor] = useState(0);
   const [panel, setPanel] = useState<"model" | "context" | "help" | "tools">();
+  const setup = !ready || panel === "model";
   const [selected, setSelected] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [allow, setAllow] = useState(false);
@@ -50,22 +59,30 @@ export function App({ profiles, initial }: { profiles: Profile[]; initial: Profi
     change(next, cursor + Array.from(text).length);
   }
 
+  function cycle() {
+    session.setMode(mode === "build" ? "plan" : mode === "plan" ? "issues" : "build");
+  }
+
   function command(name: string) {
     change("");
     switch (name) {
-      case "/model": setSelected(profiles.indexOf(profile)); setPanel("model"); break;
-      case "/mode": session.setReadOnly(!readOnly); break;
+      case "/model": setPanel("model"); break;
+      case "/mode": cycle(); break;
+      case "/issues": session.setMode("issues"); break;
       case "/context": setPanel("context"); break;
       case "/tools": setPanel("tools"); break;
       case "/help": setPanel("help"); break;
-      case "/new": session.startFresh(profile); setNotice("Context cleared. Scrollback stays local."); break;
+      case "/new": setConversationStart(turns.length); session.startFresh(profile); setNotice("Context cleared. Scrollback stays local."); break;
       case "/quit": exit(); break;
       default: setNotice("Unknown command. Type / for a list.");
     }
   }
 
-  usePaste(text => { if (!active && !panel) insert(text); });
+  usePaste(text => {
+    if (mode !== "issues" && !setup && !active && !panel) insert(text);
+  });
   useInput((input, key) => {
+    if (setup || mode === "issues") return;
     if (key.ctrl && input === "c") return active ? session.cancel() : exit();
     if (key.escape) {
       if (active) session.cancel();
@@ -88,23 +105,18 @@ export function App({ profiles, initial }: { profiles: Profile[]; initial: Profi
       return;
     }
     if (active) return;
-    const count = panel === "model" ? profiles.length : matches.length;
+    const count = matches.length;
     if (count && (key.upArrow || key.downArrow)) {
       setSelected((selected + (key.downArrow ? 1 : count - 1)) % count);
       return;
     }
     if (panel) {
-      if (panel === "model" && key.return) {
-        const next = profiles[selected];
-        if (!next || next.missing.length) return;
-        if (profile !== next) session.startFresh(next);
-        setNotice("Using " + next.provider + " · " + next.model);
-      } else if (!key.return) return;
+      if (!key.return) return;
       setPanel(undefined);
       setSelected(0);
       return;
     }
-    if (key.tab && key.shift) return session.setReadOnly(!readOnly);
+    if (key.tab && key.shift) return cycle();
     if (key.ctrl || key.meta || key.tab) return;
     if (key.return) {
       if (key.shift) return insert("\n");
@@ -118,7 +130,7 @@ export function App({ profiles, initial }: { profiles: Profile[]; initial: Profi
       void session.submit(prompt).then(answered => {
         if (answered) change("");
       });
-    } else if (key.upArrow) change(turns.at(-1)?.prompt ?? draft);
+    } else if (key.upArrow) change(latest?.prompt ?? draft);
     else if (key.downArrow) change("");
     else if (key.home) setCursor(0);
     else if (key.end) setCursor(letters.length);
@@ -130,18 +142,36 @@ export function App({ profiles, initial }: { profiles: Profile[]; initial: Profi
     } else if (input) insert(input);
   });
 
+  const picker = setup && <ProviderSetup profiles={profiles} initial={ready ? undefined : initial}
+    onIssues={!ready ? () => session.setMode("issues") : undefined}
+    onCancel={ready ? () => setPanel(undefined) : undefined}
+    onServer={stop => { stopServer.current?.(); stopServer.current = stop; }}
+    onConnect={next => {
+      if (next.provider !== "ollama") {
+        stopServer.current?.();
+        stopServer.current = undefined;
+      }
+      setProfiles(old => old.map(p => p.provider === next.provider ? next : p));
+      setConversationStart(turns.length);
+      session.startFresh(next);
+      setPanel(undefined);
+      setReady(true);
+      if (ready) setNotice("New conversation with " + next.provider + " / " + next.model);
+    }} />;
+  if (!ready && mode !== "issues") return picker;
+
   const rule = "─".repeat(Math.max(1, columns - 1));
-  const latest = turns.at(-1);
-  const placeholder = demo ? example : "Ask a question or attach @path";
+  const placeholder = demo ? example : "Ask about this project or describe a task";
   return (
     <>
-      <Static items={[null, ...turns]}>{(turn, i) => turn
+      {ready && <Static items={[null, ...turns]}>{(turn, i) => turn
         ? <Transcript key={i} turn={turn} />
-        : <Welcome key={i} width={columns} profile={initial} />}</Static>
+        : <Welcome key={i} width={columns} profile={profile} />}</Static>}
       {active && <Transcript turn={active} streaming expanded={expanded} />}
-      {decision ? <ReviewPanel edit={decision.edit} allow={allow} demo={demo} />
+      {mode === "issues" ? <Issues profile={profile} onExit={cycle} />
+        : decision ? <ReviewPanel edit={decision.edit} allow={allow} demo={demo} />
         : active ? <Text color={orange}>✻ Working…  <Text dimColor>esc to interrupt</Text></Text>
-        : panel === "model" ? <Picker profiles={profiles} selected={selected} />
+        : panel === "model" ? picker
         : panel ? (
           <Box flexDirection="column">
             {panel === "context" && <>
@@ -173,7 +203,7 @@ export function App({ profiles, initial }: { profiles: Profile[]; initial: Profi
               <Text key={name} color={i === selected ? lilac : undefined}>
                 {i === selected ? "❯ " : "  "}{name.padEnd(12)}{description}
               </Text>)}
-            <Text dimColor>{readOnly ? "plan" : "ask"} mode · {demo ? "offline demo" : plain(profile.provider + " / " + profile.model)}
+            <Text dimColor>{mode} mode · {demo ? "offline demo" : plain(profile.provider + " / " + profile.model)}
               {columns >= 70 ? " · / commands · shift+tab mode" : ""}
             </Text>
           </Box>

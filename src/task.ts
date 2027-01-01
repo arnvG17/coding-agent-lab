@@ -2,7 +2,9 @@ import { runAgent, type AgentOptions } from "./core/agent-loop.js";
 import type { Profile } from "./providers/profiles.js";
 import { replay } from "./providers/replay.js";
 import type { Exchange, ModelHooks } from "./providers/sdk.js";
-import { fileTools, type Review } from "./tools/files.js";
+import { fileTools } from "./tools/files.js";
+import { realpath } from "node:fs/promises";
+import { projectTools, type ProjectReview } from "./tools/project.js";
 import { openWorkspace, references } from "./tools/workspace.js";
 
 export type Observation = Parameters<NonNullable<AgentOptions["onResult"]>>[0];
@@ -12,7 +14,7 @@ export type Task = ModelHooks & {
   previous: readonly Exchange[];
   readOnly: boolean;
   signal: AbortSignal;
-  review: Review;
+  review: ProjectReview;
   onResult(result: Observation): void;
 };
 
@@ -43,9 +45,13 @@ export async function runTask(task: Task) {
     ? replay(task.readOnly, task.onText)
     : await liveTask(task);
 
+  const tools = task.profile.provider === "replay"
+    ? fileTools(workspace, task.review, task.readOnly)
+    : projectTools(await realpath(process.cwd()), workspace, task.review, task.readOnly, task.onText);
+
   return runAgent(task.prompt, {
     askModel,
-    ...fileTools(workspace, task.review, task.readOnly),
+    ...tools,
     signal: task.signal,
     onResult: task.onResult,
   });

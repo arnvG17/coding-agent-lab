@@ -4,6 +4,16 @@ coverage/
 .env
 .env.*
 !.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.dpapi
+.coding-agent-lab/
+.DS_Store
+Thumbs.db
 *.log
 *.tgz
 /.publish/
+/calculator/

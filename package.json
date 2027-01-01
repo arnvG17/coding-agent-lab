@@ -1,27 +1,40 @@
 {
   "name": "coding-agent-lab",
   "version": "0.1.0",
-  "description": "A small, provider-independent coding agent for the terminal",
-  "private": true,
+  "description": "A terminal coding assistant with reviewed edits, read-only planning, multiple providers and offline demos.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arnvG17/coding-agent-lab.git"
+  },
+  "homepage": "https://github.com/arnvG17/coding-agent-lab#readme",
+  "bugs": { "url": "https://github.com/arnvG17/coding-agent-lab/issues" },
+  "keywords": ["cli", "coding-agent", "terminal", "typescript", "ollama", "openai", "groq", "openrouter"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "type": "module",
   "engines": { "node": ">=22.19.0" },
-  "bin": { "coding-agent": "./dist/cli.js" },
-  "files": ["dist"],
+  "bin": { "coding-agent": "dist/cli.js" },
+  "files": ["dist/**/*.js", "npm-shrinkwrap.json", "SECURITY.md", "CHANGELOG.md"],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
     "prestart": "npm run build --silent",
     "start": "node dist/cli.js",
     "test": "npm run build && node --test test/*.test.mjs",
-    "prepack": "npm run build"
+    "test:package": "node scripts/test-package.mjs",
+    "check:release": "npm test && npm run test:package && npm audit",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run check:release"
   },
   "dependencies": {
-    "@ai-sdk/groq": "4.0.0",
-    "@ai-sdk/openai": "4.0.0",
-    "ai": "7.0.2",
-    "ink": "7.1.0",
+    "@ai-sdk/groq": "4.0.102",
+    "@ai-sdk/openai": "4.0.145",
+    "ai": "7.1.23",
+    "ink": "7.1.1",
     "react": "19.2.7",
-    "zod": "4.1.8"
+    "zod": "4.6.7"
   },
+  "peerDependencies": { "deno": "2.9.10" },
+  "peerDependenciesMeta": { "deno": { "optional": true } },
   "devDependencies": {
     "@types/node": "22.20.0",
     "@types/react": "19.2.17",

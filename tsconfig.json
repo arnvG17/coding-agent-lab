@@ -14,7 +14,7 @@
     "noEmitOnError": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
-    "sourceMap": true
+    "newLine": "lf"
   },
   "include": ["src"]
 }

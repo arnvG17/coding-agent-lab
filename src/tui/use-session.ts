@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Profile } from "../providers/profiles.js";
 import type { Exchange, Usage } from "../providers/sdk.js";
 import { remember, runTask, type Observation } from "../task.js";
-import type { Edit, Review } from "../tools/files.js";
+import type { Proposal, ProjectReview } from "../tools/project.js";
 
 export type Turn = {
   prompt: string;
@@ -11,12 +11,12 @@ export type Turn = {
   failed: boolean;
 };
 
-type Decision = { edit: Edit; resolve(allow: boolean): void };
+type Decision = { edit: Proposal; resolve(allow: boolean): void };
 
 // Rendering never starts a request. The only entry point is submit().
-export function useSession(initial: Profile) {
+export function useSession(initial: Profile, issues = false) {
   const [profile, setProfile] = useState(initial);
-  const [readOnly, setReadOnly] = useState(false);
+  const [mode, setMode] = useState<"build" | "plan" | "issues">(issues ? "issues" : "build");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [active, setActive] = useState<Turn>();
   const [decision, setDecision] = useState<Decision>();
@@ -33,7 +33,7 @@ export function useSession(initial: Profile) {
     setUsage([]);
   }
 
-  const review: Review = (edit, signal) => new Promise(resolve => {
+  const review: ProjectReview = (edit, signal) => new Promise(resolve => {
     function finish(allow: boolean) {
       signal.removeEventListener("abort", cancel);
       setDecision(undefined);
@@ -46,7 +46,7 @@ export function useSession(initial: Profile) {
   });
 
   async function submit(prompt: string): Promise<boolean> {
-    if (controller.current) return false;
+    if (controller.current || mode === "issues") return false;
     const run = new AbortController();
     controller.current = run;
     const results: Observation[] = [];
@@ -57,7 +57,7 @@ export function useSession(initial: Profile) {
     setActive(snapshot());
     try {
       const result = await runTask({
-        prompt, profile, previous, readOnly, review, signal: run.signal,
+        prompt, profile, previous, readOnly: mode === "plan", review, signal: run.signal,
         onText(chunk) { answer += chunk; setActive(snapshot()); },
         onUsage(item) { setUsage(old => [...old, item]); },
         onIssue(message) { issue = message; },
@@ -84,7 +84,7 @@ export function useSession(initial: Profile) {
   }
 
   return {
-    profile, readOnly, setReadOnly, turns, active, usage, previous, decision,
+    profile, mode, setMode, turns, active, usage, previous, decision,
     startFresh, submit, cancel: () => controller.current?.abort(),
   };
 }
